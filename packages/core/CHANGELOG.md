@@ -1,5 +1,12 @@
 # @bezoar/core
 
+## 0.0.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @bezoar/schema@0.0.7
+
 ## 0.0.6
 
 ### Patch Changes

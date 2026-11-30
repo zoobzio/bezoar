@@ -1,5 +1,16 @@
 # @bezoar/kit
 
+## 0.0.7
+
+### Patch Changes
+
+- [`6bdc78c`](https://github.com/zoobzio/bezoar/commit/6bdc78c6d05c7b3c0b0675a7b7d93fbed5bfd5ae) Thanks [@zoobzio](https://github.com/zoobzio)! - Add `presets` to the kit config: kit builds a project extends. The migrations, the seeds, the queries, and the roles of each preset join the build ahead of the project's own, and the output is one build with one contract.
+
+- Updated dependencies []:
+  - @bezoar/schema@0.0.7
+  - @bezoar/core@0.0.7
+  - @bezoar/pglite@0.0.7
+
 ## 0.0.6
 
 ### Patch Changes
