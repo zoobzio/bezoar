@@ -78,3 +78,15 @@ export const DATABASE = "postgres";
  * The key of the catalog cache SafeQL keeps for a build.
  */
 export const CACHE = "bezoar";
+
+/**
+ * The modules of a kit build a preset is read from, without an extension.
+ * The roles module is optional: a build made before roles existed has none.
+ */
+export const MODULES = {
+  index: "index",
+  queries: "queries",
+  migrations: "migrations",
+  seeds: "seeds",
+  roles: "roles",
+} as const;

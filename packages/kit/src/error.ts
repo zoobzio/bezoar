@@ -88,3 +88,19 @@ export class InvalidQueryError extends Error {
     this.path = path;
   }
 }
+
+/**
+ * Raised when a preset cannot join a build: nothing resolves from its name,
+ * what resolves is not a kit build, or it disagrees with another preset
+ * about a migration or a seed they share. Carries the `preset` as the
+ * config names it.
+ */
+export class InvalidPresetError extends Error {
+  readonly preset: string;
+
+  constructor(preset: string, reason: string, options?: ErrorOptions) {
+    super(`@bezoar/kit: the preset ${preset} ${reason}`, options);
+    this.name = "InvalidPresetError";
+    this.preset = preset;
+  }
+}

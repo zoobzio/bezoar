@@ -128,6 +128,9 @@ importers:
 
   examples/database:
     devDependencies:
+      '@bezoar/example-network':
+        specifier: workspace:*
+        version: link:../network
       '@bezoar/kit':
         specifier: workspace:*
         version: link:../../packages/kit
@@ -152,6 +155,12 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+
+  examples/network:
+    devDependencies:
+      '@bezoar/kit':
+        specifier: workspace:*
+        version: link:../../packages/kit
 
   examples/nuxt:
     dependencies:

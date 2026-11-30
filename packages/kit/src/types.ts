@@ -44,6 +44,15 @@ export interface KitConfig {
   outDir?: string;
 
   /**
+   * The presets the project extends: kit builds whose migrations, seeds,
+   * queries, and roles join the build ahead of the project's own. Each is
+   * a package whose main entry is the `index.mjs` of a kit build, or a
+   * path to the output directory of one. The presets apply in the order
+   * listed, then the project. Defaults to none.
+   */
+  presets?: string[];
+
+  /**
    * The hermetic database: PGlite options, or a function that makes the
    * client. A migration that creates an extension needs it loaded here,
    * such as `{ extensions: { pg_trgm } }` from
@@ -62,6 +71,7 @@ export interface Settings {
   queries: string;
   roles: string;
   outDir: string;
+  presets: string[];
   database: Database;
 }
 
@@ -69,16 +79,34 @@ export interface Settings {
  * A migration as the kit read it: the migration, and the file it came from.
  */
 export interface MigrationFile extends Migration {
-  /** The path of the file, relative to the project root. */
+  /**
+   * The path of the file, relative to the project root. A migration of a
+   * preset has a reference into the preset in its place.
+   */
   readonly path: string;
+
+  /**
+   * The preset the migration came from. Its version carries the preset as
+   * a prefix. A migration of the project has none.
+   */
+  readonly source?: string;
 }
 
 /**
  * A seed as the kit read it: the seed, and the file it came from.
  */
 export interface SeedFile extends Seed {
-  /** The path of the file, relative to the project root. */
+  /**
+   * The path of the file, relative to the project root. A seed of a preset
+   * has a reference into the preset in its place.
+   */
   readonly path: string;
+
+  /**
+   * The preset the seed came from. Its name carries the preset as a prefix.
+   * A seed of the project has none.
+   */
+  readonly source?: string;
 }
 
 /**

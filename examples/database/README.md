@@ -11,13 +11,18 @@ option names it.
 pnpm --filter @bezoar/example-database build
 ```
 
-- `bezoar.config.ts` is the kit config: the output directory, and the
-  defaults for the rest.
-- `src/migrations/` holds four migrations: the stations, the routes between
-  them, the departures on each route with their status enum, and the
-  bookings on each departure.
-- `src/seeds/` holds the stations, routes, departures, and one booking of a
-  small timetable. Each seed is safe to run again.
+- `bezoar.config.ts` is the kit config: the output directory, the preset
+  the database extends, and the defaults for the rest.
+- `presets` names [`@bezoar/example-network`](../network): the stations and
+  the routes between them, with their seeds and their queries. The build
+  applies its migrations first, as `@bezoar/example-network/0001` and
+  `0002`, and carries `stations.list` and `routes.list` beside the queries
+  here, described again against the whole database.
+- `src/migrations/` holds two migrations: the departures on each route with
+  their status enum, and the bookings on each departure. They refer to the
+  routes of the preset.
+- `src/seeds/` holds the departures and one booking of a small timetable,
+  which run after the seeds of the preset. Each seed is safe to run again.
 - `src/queries/` holds one file per query, under a directory per group.
   `departures/upcoming.sql` is `db.departures.upcoming({ after })`, and
   lists each departure with the seats its bookings leave.

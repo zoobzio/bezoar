@@ -32,6 +32,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@bezoar/example-network": "workspace:*",
     "@bezoar/kit": "workspace:*",
     "@bezoar/schema": "workspace:*",
     "@bezoar/testing": "workspace:*",

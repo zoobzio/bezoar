@@ -60,6 +60,7 @@ describe("validate", () => {
       queries: "src/queries",
       roles: "src/roles",
       outDir: "bezoar",
+      presets: [],
       database: {},
     });
   });
@@ -73,6 +74,7 @@ describe("validate", () => {
       queries: "src/queries",
       roles: "src/roles",
       outDir: ".output",
+      presets: [],
       database: {},
     });
   });
@@ -91,6 +93,20 @@ describe("validate", () => {
     expect(() => validate({ database: [] as unknown as object })).toThrow(
       InvalidConfigError,
     );
+  });
+
+  it("keeps the presets it is given", () => {
+    expect(validate({ presets: ["@acme/base", "./other"] }).presets).toEqual([
+      "@acme/base",
+      "./other",
+    ]);
+  });
+
+  it("rejects presets that are not a list of names", () => {
+    expect(() =>
+      validate({ presets: "@acme/base" as unknown as string[] }),
+    ).toThrow(InvalidConfigError);
+    expect(() => validate({ presets: [""] })).toThrow(InvalidConfigError);
   });
 
   it("rejects a directory outside the project root with every issue", () => {

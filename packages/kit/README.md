@@ -33,6 +33,9 @@ export default defineConfig({
   // Optional. The output directory. Defaults to bezoar.
   outDir: ".output",
 
+  // Optional. The kit builds this project extends. See Presets.
+  presets: ["@acme/accounts-database"],
+
   // Optional. The hermetic database: PGlite options, or a function that
   // makes the client. Defaults to a database in memory with no extensions.
   database: { extensions: { pg_trgm } },
@@ -150,6 +153,64 @@ VALUES (:slug, :title, :day)
 RETURNING id;
 ```
 
+## Presets
+
+A preset is a kit build another project extends: a database package that
+several databases share. Nothing marks a package as one. Any build of the
+kit is a preset, read from the modules it already writes.
+
+```ts
+export default defineConfig({
+  presets: ["@acme/accounts-database", "@acme/billing-database"],
+});
+```
+
+A preset is a package whose main entry is the `index.mjs` of a kit build,
+resolved from the project root as an import of the project would be, or a
+path to the output directory of one. The kit reads the modules beside the
+entry, so the package ships its whole output directory.
+
+The build joins the sources of each preset, in the order listed, with the
+sources of the project, and then runs as any build. The hermetic database
+decides whether they fit: two presets that make a table of one name fail
+when the second migration runs, and every query, of a preset or of the
+project, is described again against the database they all made. The output
+is one build with one contract. The runtime does not know a preset was
+there.
+
+- **Migrations** of a preset run before those of the project, and are
+  recorded under the name of the preset: `0001` of `@acme/accounts-database`
+  has the version `@acme/accounts-database/0001`. So a version of one
+  preset is never a version of another, or of the project. A migration of
+  the project can refer to a table of a preset. When a preset releases a
+  migration, a database that is already running applies it after the
+  project's own, where the build applied it before, so a migration of the
+  project should not alter what a preset made.
+- **Seeds** of a preset run before those of the project, named for the
+  preset in the same way.
+- **Queries** of a preset join the contract under their own names, beside
+  those of the project. Two queries with one name fail the build. A query
+  of a preset cannot be replaced.
+- **Roles** join by name. A role file states the whole of the privileges
+  of its role, so the grants of a role a preset and the project both have
+  become one grant: the SQL of the preset, then of the project. The build
+  checks every query under every role again, so a role of a preset is
+  checked against the queries of the project, and a role of the project
+  against the queries of a preset. A grant on `ALL TABLES IN SCHEMA` in a
+  preset reaches the tables of the project too.
+
+The chain has no end: a project that extends a preset is a build, and so a
+preset. What it inherited keeps the name it came with, and what two presets
+both inherited from a third is applied once. Two presets built on two
+versions of the one they share fail the build.
+
+The `database` option is not inherited. A preset whose migrations create an
+extension needs the project that extends it to load the extension too.
+
+A database that has applied a migration of its own cannot later take the
+same migration from a preset: the version it recorded has no preset in it,
+and the runner reports the difference as drift.
+
 ## Build
 
 ```sh
@@ -200,7 +261,8 @@ The build writes to the output directory:
 - `queries.mjs` and its declaration: the SQL of each query, by name, with
   the slots at their positions.
 - `migrations.mjs` and its declaration: each migration as data, with its
-  version, name, SQL, and checksum, for `migrate` of `@bezoar/core`.
+  version, name, SQL, and checksum, for `migrate` of `@bezoar/core`. A
+  migration of a preset also names the preset as `source`.
 - `seeds.mjs` and its declaration: each seed as data, for `seed`.
 - `roles.mjs` and its declaration: each grant as data, with its role and
   its SQL, for `roles` of `@bezoar/core`.
@@ -220,6 +282,9 @@ the manifest lists that it no longer produces, and touches nothing else.
 - `MissingConfigError`: no file at the config path.
 - `MalformedConfigError`: the config file does not default-export a record.
 - `InvalidConfigError`: the config breaks a rule. Carries every issue.
+- `InvalidPresetError`: a preset does not resolve to a kit build, or two
+  presets disagree about a migration or a seed they share. Carries the
+  preset.
 - `InvalidSourceError`: Postgres rejected a migration, a grant, or a seed.
   Carries its path and the error of Postgres as `cause`.
 - `InvalidRoleError`: a role file is not named for a role. Carries its

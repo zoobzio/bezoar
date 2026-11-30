@@ -1,0 +1,35 @@
+{
+  "name": "@bezoar/example-network",
+  "private": true,
+  "type": "module",
+  "main": "./.dist/index.mjs",
+  "types": "./.dist/index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./.dist/index.d.mts",
+      "import": "./.dist/index.mjs"
+    },
+    "./queries": {
+      "types": "./.dist/queries.d.mts",
+      "import": "./.dist/queries.mjs"
+    },
+    "./migrations": {
+      "types": "./.dist/migrations.d.mts",
+      "import": "./.dist/migrations.mjs"
+    },
+    "./seeds": {
+      "types": "./.dist/seeds.d.mts",
+      "import": "./.dist/seeds.mjs"
+    },
+    "./roles": {
+      "types": "./.dist/roles.d.mts",
+      "import": "./.dist/roles.mjs"
+    }
+  },
+  "scripts": {
+    "build": "bezoar build"
+  },
+  "devDependencies": {
+    "@bezoar/kit": "workspace:*"
+  }
+}

@@ -78,6 +78,7 @@ describe("readSources", () => {
       queries: "src/queries",
       roles: "src/roles",
       outDir: ".output",
+      presets: [],
       database: {},
     });
     expect(sources.migrations).toHaveLength(3);

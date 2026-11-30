@@ -7,6 +7,8 @@ import { apply } from "./apply";
 import { readEnums } from "./enums";
 import { describeQueries } from "./describe";
 import { emit } from "./emit";
+import { merge } from "./merge";
+import { readPresets } from "./preset";
 import { readSources } from "./read";
 import { define, readTypes } from "./resolve";
 import { checkRoles } from "./roles";
@@ -22,7 +24,8 @@ const open = async (database: Database): Promise<PGlite> =>
 
 /**
  * Generates the output of a project without writing it. The function
- * validates the config, reads the SQL, applies the roles, the migrations,
+ * validates the config, reads the SQL of the presets and of the project,
+ * merges them, applies the roles, the migrations,
  * the grants, and the seeds to the hermetic database, reads the enums and
  * the columns, describes each query, checks each query under each role,
  * builds the contract, and emits the files.
@@ -35,7 +38,10 @@ export const generate = async (
   root: string,
 ): Promise<Output> => {
   const settings = validate(config);
-  const sources = await readSources(root, settings);
+  const sources = merge([
+    ...(await readPresets(root, settings.presets)),
+    await readSources(root, settings),
+  ]);
 
   const client = await open(settings.database);
   const executor = pglite(client);

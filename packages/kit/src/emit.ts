@@ -45,16 +45,19 @@ const bundle = (sources: Sources): OutputFile[] => {
 };
 
 /**
- * The migrations module: each migration as data, in file name order, for
- * the runner of `@bezoar/core`.
+ * The migrations module: each migration as data, in the order to apply
+ * them, for the runner of `@bezoar/core`. A migration of a preset names it
+ * as `source`, so a build that extends this one can tell it from this
+ * project's own.
  */
 const migrations = (sources: Sources): OutputFile[] => {
   const entries = sources.migrations.map(
-    ({ version, name, sql, checksum }) => ({
+    ({ version, name, sql, checksum, source }) => ({
       version,
       name,
       sql,
       checksum,
+      ...(source === undefined ? {} : { source }),
     }),
   );
   return pair(
@@ -66,6 +69,7 @@ const migrations = (sources: Sources): OutputFile[] => {
       "  readonly name: string;",
       "  readonly sql: string;",
       "  readonly checksum: string;",
+      "  readonly source?: string;",
       "}[];",
     ],
   );
@@ -75,7 +79,11 @@ const migrations = (sources: Sources): OutputFile[] => {
  * The seeds module: each seed as data, in file name order.
  */
 const seeds = (sources: Sources): OutputFile[] => {
-  const entries = sources.seeds.map(({ name, sql }) => ({ name, sql }));
+  const entries = sources.seeds.map(({ name, sql, source }) => ({
+    name,
+    sql,
+    ...(source === undefined ? {} : { source }),
+  }));
   return pair(
     "seeds",
     [`export const seeds = Object.freeze(${json(entries)});`],
@@ -83,6 +91,7 @@ const seeds = (sources: Sources): OutputFile[] => {
       "export declare const seeds: readonly {",
       "  readonly name: string;",
       "  readonly sql: string;",
+      "  readonly source?: string;",
       "}[];",
     ],
   );

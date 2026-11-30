@@ -77,7 +77,7 @@ const queryOf = (path: string, name: string, text: string): Query => {
  *
  * @throws InvalidQueryError for the query under the group.
  */
-const disjoint = (queries: readonly Query[]) => {
+export const disjoint = (queries: readonly Query[]) => {
   const names = new Set(queries.map((query) => query.name));
   for (const query of queries) {
     const segments = query.name.split(".");
