@@ -37,6 +37,12 @@ export interface Outcome {
  * `transaction` runs a function with an executor bound to one transaction.
  * The transaction commits when the function returns and rolls back when it
  * throws.
+ *
+ * When Postgres refuses a statement, `query` rejects with an error that
+ * carries the fields of the error of Postgres as text, where it reports
+ * them: `code`, the SQLSTATE, and `constraint`, `table`, and `column`. A
+ * `QueryError` reads them by these names. The errors of node-postgres and
+ * of PGlite have them already.
  */
 export interface Executor {
   query(sql: string, params: readonly unknown[]): Promise<Outcome>;
@@ -152,7 +158,9 @@ export type Args<D extends Definition, Q extends Query<D>> =
 /**
  * The function of one query. The function takes the arguments of the query
  * and returns its rows, or its count when it has no column. A query with a
- * column also has `first`, which returns the first row or `null`.
+ * column also has `first`, which returns the first row or `null`, and
+ * `one`, which returns the one row and throws when there is not exactly
+ * one.
  */
 export type Method<D extends Definition, Q extends Query<D>> = ((
   ...args: Args<D, Q>
@@ -160,6 +168,7 @@ export type Method<D extends Definition, Q extends Query<D>> = ((
   (Q extends RowQuery<D>
     ? {
         readonly first: (...args: Args<D, Q>) => Promise<Row<D, Q> | null>;
+        readonly one: (...args: Args<D, Q>) => Promise<Row<D, Q>>;
       }
     : unknown);
 
@@ -184,7 +193,8 @@ type Tree<D extends Definition, K extends string, P extends string = ""> = {
 /**
  * The queries of a contract as functions: `db.events.list({ day })`. A dot
  * in a name is a level of the object. The query `events.list` is
- * `db.events.list()`, and its first row is `db.events.list.first()`. The
+ * `db.events.list()`, its first row is `db.events.list.first()`, and its
+ * one row is `db.events.list.one()`. The
  * directory of a query file is its group and the file is its name. `Q` is
  * the queries to offer: every query of the contract, or those of a role.
  */
@@ -214,6 +224,8 @@ export interface Validator<R> {
  * an `InvalidRowError`. The output of the validator must fit the row the
  * builder infers, so a validator that disagrees with the query fails to
  * compile. `first` runs the query and takes its first row, or `null`.
+ * `one` takes its one row, and throws `RowCountError` when there is not
+ * exactly one.
  */
 export interface Execute {
   <O>(query: Compilable<O>): Promise<O[]>;
@@ -224,6 +236,10 @@ export interface Execute {
       query: Compilable<O>,
       row: Validator<R>,
     ): Promise<R | null>;
+  };
+  readonly one: {
+    <O>(query: Compilable<O>): Promise<O>;
+    <O, R extends O>(query: Compilable<O>, row: Validator<R>): Promise<R>;
   };
 }
 
@@ -287,10 +303,24 @@ export interface Service<
   ) => Promise<Row<D, Q> | null>;
 
   /**
+   * Runs a query with a column by name and returns its one row. The same
+   * call as `one` on the function under its group. For a query that always
+   * returns a row, such as an upsert with `RETURNING`. Throws
+   * `RowCountError` when the query does not return exactly one row, and
+   * otherwise as `query` does.
+   */
+  one: <Q extends Scope<D, R> & RowQuery<D>>(
+    query: Q,
+    ...args: Args<D, Q>
+  ) => Promise<Row<D, Q>>;
+
+  /**
    * Runs a built query and returns its rows, proven against a validator
-   * when one is given. `execute.first` returns the first row or `null`. See
-   * {@link Execute}. Throws `QueryError` when the driver fails and
-   * `InvalidRowError` when a row does not fit the validator.
+   * when one is given. `execute.first` returns the first row or `null`, and
+   * `execute.one` the one row. See {@link Execute}. Throws `QueryError`
+   * when the driver fails, `InvalidRowError` when a row does not fit the
+   * validator, and, from `execute.one`, `RowCountError` when there is not
+   * exactly one row.
    */
   execute: Execute;
 

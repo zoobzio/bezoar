@@ -10,6 +10,7 @@ import {
   InvalidBundleError,
   InvalidRowError,
   QueryError,
+  RowCountError,
   UnknownRoleError,
 } from "../src/error";
 import { makeBezoar } from "../src/factory";
@@ -63,6 +64,14 @@ describe("makeBezoar", () => {
     expect("first" in db.events.archive).toBe(false);
     // @ts-expect-error A query with no column has no first row.
     void db.events.insert.first;
+  });
+
+  it("puts one on the function of a query with a column only", () => {
+    const { db } = service();
+    expect(typeof db.events.bySlug.one).toBe("function");
+    expect("one" in db.events.insert).toBe(false);
+    // @ts-expect-error A query with no column has no one row.
+    void db.events.insert.one;
   });
 });
 
@@ -163,6 +172,43 @@ describe("query", () => {
     });
   });
 
+  it("says what Postgres reported when it refused the query", async () => {
+    const executor = fake(() => {
+      throw Object.assign(new Error("duplicate key value"), {
+        code: "23505",
+        constraint: "events_slug_key",
+        table: "events",
+        column: undefined,
+        detail: "Key (slug)=(worship) already exists.",
+      });
+    });
+    const db = makeBezoar(contract, { executor, queries });
+    const error = await db.events.insert({ title: "x" }).catch((e) => e);
+    expect(error).toBeInstanceOf(QueryError);
+    expect(error).toMatchObject({
+      code: "23505",
+      constraint: "events_slug_key",
+      table: "events",
+      column: undefined,
+    });
+    expect("detail" in error).toBe(false);
+  });
+
+  it("says nothing of a failure that is not of Postgres", async () => {
+    for (const thrown of [new Error("connection lost"), "lost", null]) {
+      const executor = fake(() => {
+        throw thrown;
+      });
+      const db = makeBezoar(contract, { executor, queries });
+      const error = await db.events.count().catch((e) => e);
+      expect(error).toBeInstanceOf(QueryError);
+      expect(error.code).toBeUndefined();
+      expect(error.constraint).toBeUndefined();
+    }
+    const numbered = new QueryError("events.count", { code: 5 });
+    expect(numbered.code).toBeUndefined();
+  });
+
   it("reports each query that ran", async () => {
     const onQuery = vi.fn<(report: Report<Contract>) => void>();
     const executor = fake(() => ({ rows, count: 2 }));
@@ -184,6 +230,45 @@ describe("query", () => {
     db.config.executor = other;
     expect(await db.events.count()).toEqual([{ total: 9 }]);
     expect(other.calls).toHaveLength(1);
+  });
+});
+
+describe("one", () => {
+  it("returns the one row, under the group and by name", async () => {
+    const { db, executor } = service([{ id: 1, title: "Worship" }]);
+    const found = await db.events.bySlug.one({ slug: "worship" });
+    expect(found).toEqual({ id: 1, title: "Worship" });
+    expectTypeOf(found).toEqualTypeOf<{ id: number; title: string }>();
+    expect(executor.calls[0]?.params).toEqual(["worship"]);
+
+    const { db: counted } = service([{ total: 1 }]);
+    const total = await counted.one("events.count");
+    expect(total).toEqual({ total: 1 });
+    expectTypeOf(total).toEqualTypeOf<{ total: number }>();
+  });
+
+  it("rejects no row and more than one row", async () => {
+    const { db: empty } = service([]);
+    const none = empty.events.bySlug.one({ slug: "none" });
+    await expect(none).rejects.toThrow(RowCountError);
+    await expect(none).rejects.toMatchObject({
+      query: "events.bySlug",
+      count: 0,
+    });
+
+    const { db: many } = service([
+      { id: 1, title: "Worship" },
+      { id: 2, title: "Study" },
+    ]);
+    await expect(
+      many.one("events.bySlug", { slug: "worship" }),
+    ).rejects.toMatchObject({ name: "RowCountError", count: 2 });
+  });
+
+  it("rejects a row that does not fit the columns", async () => {
+    const { db } = service([{ id: "1", title: "Worship" }]);
+    const failing = db.events.bySlug.one({ slug: "worship" });
+    await expect(failing).rejects.toThrow(InvalidRowError);
   });
 });
 

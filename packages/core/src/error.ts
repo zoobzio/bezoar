@@ -97,16 +97,61 @@ export class AmbiguousQueryError extends Error {
 }
 
 /**
+ * Reads a field of the error of a driver: its value when the error has it
+ * as text, and `undefined` otherwise.
+ */
+const field = (cause: unknown, name: string): string | undefined => {
+  if (typeof cause !== "object" || cause === null) {
+    return undefined;
+  }
+  const value = (cause as Record<string, unknown>)[name];
+  return typeof value === "string" ? value : undefined;
+};
+
+/**
  * Raised when the driver fails to run a query. Carries the query name, which
  * is `BUILT` for a built query, and the driver's error as `cause`.
+ *
+ * When Postgres refused the statement, the error also says why, read from
+ * the fields of the driver's error: `code` is the SQLSTATE, as `23505` is
+ * for a unique violation, and `constraint`, `table`, and `column` name what
+ * refused it, each when Postgres reports one. Every one is `undefined` for
+ * a failure that is not of Postgres, such as a lost connection.
  */
 export class QueryError extends Error {
   readonly query: string;
+  readonly code: string | undefined;
+  readonly constraint: string | undefined;
+  readonly table: string | undefined;
+  readonly column: string | undefined;
 
   constructor(query: string, cause: unknown) {
     super(`@bezoar/core: ${JSON.stringify(query)} failed`, { cause });
     this.name = "QueryError";
     this.query = query;
+    this.code = field(cause, "code");
+    this.constraint = field(cause, "constraint");
+    this.table = field(cause, "table");
+    this.column = field(cause, "column");
+  }
+}
+
+/**
+ * Raised when `one` runs a query that does not return exactly one row.
+ * Carries the query name, which is `BUILT` for a built query, and the
+ * number of rows it returned.
+ */
+export class RowCountError extends Error {
+  readonly query: string;
+  readonly count: number;
+
+  constructor(query: string, count: number) {
+    super(
+      `@bezoar/core: ${JSON.stringify(query)} returned ${count} rows where one was expected`,
+    );
+    this.name = "RowCountError";
+    this.query = query;
+    this.count = count;
   }
 }
 

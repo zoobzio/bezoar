@@ -45,6 +45,11 @@ A query with a column also has `first`, which returns the first row or
 `db.first("events.bySlug", { slug })` by name. A query with no column has
 no `first`.
 
+`one` is for a query that always returns a row, such as an upsert with
+`RETURNING`: `db.events.save.one(args)`, or `db.one("events.save", args)`
+by name. It returns the row, never `null`, and throws a `RowCountError`
+with the count when the query does not return exactly one row.
+
 ## The container
 
 The container holds the executor and the SQL bundle. The service reads the
@@ -72,8 +77,30 @@ A call proves its arguments against the slots of the query before anything
 runs, and throws `InvalidArgumentsError` with every issue. The service binds
 the arguments by slot position and runs the SQL of the bundle. A driver
 failure is a `QueryError` that names the query and carries the driver's
-error as `cause`. For `one` and `many`, each row is proven against the
-columns, and a row that does not fit is an `InvalidRowError` with its index.
+error as `cause`. Each row is proven against the columns, and a row that
+does not fit is an `InvalidRowError` with its index.
+
+When Postgres refused the statement, the `QueryError` says why. `code` is
+the SQLSTATE, and `constraint`, `table`, and `column` name what refused it,
+each when Postgres reports one:
+
+```ts
+try {
+  await db.users.rename({ id, email });
+} catch (error) {
+  if (error instanceof QueryError && error.constraint === "users_email_key") {
+    // another user has this email
+  }
+  throw error;
+}
+```
+
+Every one is `undefined` for a failure that is not of Postgres, such as a
+lost connection. The detail of the error stays on `cause`: it holds the
+values of the row, which do not belong in a response. A statement that
+fails inside a transaction aborts the transaction, so a call whose failure
+the caller means to handle and go on from needs a transaction of its own
+inside: `tx.transaction((inner) => ...)` is a savepoint.
 
 The `onQuery` option receives a report after each call: the query name, the
 SQL, the arguments, the time in milliseconds, and the count of the outcome.
@@ -114,7 +141,8 @@ them, and no row is proven. `execute` runs a built query through the service
 instead: it reports the query through `onQuery`, and with a validator it
 proves each row and returns the output of the validator. Any zod schema is a
 validator. A validator whose output does not fit the row the builder infers
-fails to compile. `execute.first` takes the first row, or `null`.
+fails to compile. `execute.first` takes the first row, or `null`, and
+`execute.one` takes the one row, or throws a `RowCountError`.
 
 ```ts
 const rows = await db.execute(
@@ -235,7 +263,7 @@ tracked. Write a seed so that it can run again. A seed that fails is a
 
 ## Names
 
-The members of the service are `config`, `schema`, `query`, `first`,
+The members of the service are `config`, `schema`, `query`, `first`, `one`,
 `execute`, `build`, `transaction`, `migrate`, `seed`, and `roles`. A query
 group cannot take one of these names,
 and a name cannot be both a query and a group. Either is an error at
@@ -248,7 +276,9 @@ exports the list.
 - `InvalidArgumentsError`: the arguments of a call do not fit the slots.
 - `InvalidRowError`: a row does not fit the columns, or the validator of a
   built query.
-- `QueryError`: the driver failed. `cause` is the driver's error.
+- `QueryError`: the driver failed. `cause` is the driver's error, and
+  `code`, `constraint`, `table`, and `column` are what Postgres reported.
+- `RowCountError`: `one` ran a query that did not return exactly one row.
 - `UnknownRoleError`: the container names a role the contract lacks.
 - `ForbiddenQueryError`: a service scoped to a role was asked, by name, for
   a query the role may not run.

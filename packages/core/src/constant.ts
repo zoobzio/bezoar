@@ -6,6 +6,7 @@ export const RESERVED = [
   "schema",
   "query",
   "first",
+  "one",
   "execute",
   "build",
   "transaction",

@@ -14,7 +14,8 @@ import { defineService } from "./service";
  * container holds. A call proves its arguments against the slots of the
  * query, binds them by position, runs the SQL of the bundle, proves each row
  * against the columns, and returns the rows, or the count when the query
- * has no column. `first` returns the first row instead. The service never
+ * has no column. `first` returns the first row instead, and `one` the one
+ * row of a query that always has one. The service never
  * connects: the caller brings an executor from a driver
  * package, and a transaction is the same service over the executor of the
  * transaction. A container with a role makes a service over the queries of

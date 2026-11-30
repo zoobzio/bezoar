@@ -33,6 +33,7 @@ import {
   InvalidArgumentsError,
   InvalidRowError,
   QueryError,
+  RowCountError,
   UnknownRoleError,
   reframe,
 } from "./error";
@@ -201,6 +202,26 @@ export const defineService = <D extends Definition, R extends Scoping<D>>(
     return row;
   }
 
+  /**
+   * Runs one query and returns its one row. Proves the row.
+   *
+   * @throws RowCountError when the query does not return exactly one row.
+   */
+  async function only<Q extends RowQuery<D>>(
+    query: Q,
+    ...args: Args<D, Q>
+  ): Promise<Row<D, Q>>;
+  async function only(query: Query<D>, args?: unknown): Promise<unknown>;
+  async function only(query: Query<D>, args: unknown = {}): Promise<unknown> {
+    const outcome = await perform(query, args);
+    const row = outcome.rows[0];
+    if (row === undefined || outcome.rows.length !== 1) {
+      throw new RowCountError(query, outcome.rows.length);
+    }
+    prove(query, 0, row);
+    return row;
+  }
+
   const builder = new Kysely<Database<D>>({
     dialect: defineDialect(() => config.executor),
   });
@@ -291,6 +312,29 @@ export const defineService = <D extends Definition, R extends Scoping<D>>(
     return validator === undefined ? row : proveWith(validator, 0, row);
   }
 
+  /**
+   * Runs a built query and returns its one row, proven when a validator is
+   * given. The signatures are those of `Execute`.
+   *
+   * @throws RowCountError when the query does not return exactly one row.
+   */
+  async function executeOne<O>(query: Compilable<O>): Promise<O>;
+  async function executeOne<O, R extends O>(
+    query: Compilable<O>,
+    row: Validator<R>,
+  ): Promise<R>;
+  async function executeOne(
+    query: Compilable<unknown>,
+    validator?: Validator<unknown>,
+  ): Promise<unknown> {
+    const { rows } = await built(query);
+    const row = rows[0];
+    if (row === undefined || rows.length !== 1) {
+      throw new RowCountError(BUILT, rows.length);
+    }
+    return validator === undefined ? row : proveWith(validator, 0, row);
+  }
+
   const transaction = <T>(fn: (tx: Bezoar<D, R>) => Promise<T>): Promise<T> =>
     config.executor.transaction((executor: Executor) =>
       fn(defineService(definition, schema, { ...config, executor }, options)),
@@ -301,7 +345,11 @@ export const defineService = <D extends Definition, R extends Scoping<D>>(
     schema,
     query: run,
     first: take,
-    execute: Object.assign(executeAll, { first: executeFirst }),
+    one: only,
+    execute: Object.assign(executeAll, {
+      first: executeFirst,
+      one: executeOne,
+    }),
     build: builder,
     transaction,
     migrate: (migrations) => migrate(config.executor, migrations),
@@ -320,6 +368,7 @@ export const defineService = <D extends Definition, R extends Scoping<D>>(
     return returnsRows(query)
       ? Object.assign(method, {
           first: (args?: unknown) => take(query, args),
+          one: (args?: unknown) => only(query, args),
         })
       : method;
   });

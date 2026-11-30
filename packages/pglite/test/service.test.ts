@@ -1,6 +1,6 @@
 import type { Migration } from "@bezoar/core";
 
-import { MigrationDriftError, makeBezoar } from "@bezoar/core";
+import { MigrationDriftError, QueryError, makeBezoar } from "@bezoar/core";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { pglite } from "../src/pglite";
@@ -74,5 +74,29 @@ describe("a service over pglite", () => {
       }),
     ).rejects.toThrow("abort");
     expect(await db.events.bySlug.first({ slug: "gone" })).toBeNull();
+  });
+
+  it("says which constraint refused a write", async () => {
+    const error = await db.events
+      .insert({ slug: "worship", title: "Again" })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(QueryError);
+    expect(error).toMatchObject({
+      code: "23505",
+      constraint: "events_slug_key",
+      table: "events",
+    });
+  });
+
+  it("takes the one row of a write that returns it", async () => {
+    const { id } = await db.events.insert.one({ slug: "one", title: "One" });
+    expect(await db.events.bySlug.one({ slug: "one" })).toEqual({
+      id,
+      title: "One",
+    });
+    await expect(db.events.bySlug.one({ slug: "none" })).rejects.toMatchObject({
+      name: "RowCountError",
+      count: 0,
+    });
   });
 });

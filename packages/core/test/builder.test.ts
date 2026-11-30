@@ -8,7 +8,7 @@ import { z } from "zod";
 import type { Report } from "../src/types";
 
 import { BUILT } from "../src/constant";
-import { InvalidRowError, QueryError } from "../src/error";
+import { InvalidRowError, QueryError, RowCountError } from "../src/error";
 import { makeBezoar } from "../src/factory";
 import { contract, fake, queries } from "./fixture";
 
@@ -183,6 +183,29 @@ describe("execute", () => {
     const query = db.build.selectFrom("events").select(["id", "title"]);
     expect(await db.execute.first(query, spec)).toEqual(rows[0]);
     await expect(db.execute(query, spec)).rejects.toMatchObject({ index: 1 });
+  });
+
+  it("takes the one row, proven when a validator is given", async () => {
+    const { db } = service([rows[0]!]);
+    const query = db.build.selectFrom("events").select(["id", "title"]);
+    const one = await db.execute.one(query, spec);
+    expect(one).toEqual(rows[0]);
+    expectTypeOf(one).toEqualTypeOf<{ id: number; title: string }>();
+    expect(await db.execute.one(query)).toEqual(rows[0]);
+  });
+
+  it("rejects a built query that does not return one row", async () => {
+    const { db: empty } = service([]);
+    const query = empty.build.selectFrom("events").select(["id", "title"]);
+    await expect(empty.execute.one(query)).rejects.toThrow(RowCountError);
+    await expect(empty.execute.one(query)).rejects.toMatchObject({
+      query: BUILT,
+      count: 0,
+    });
+    const { db: many } = service();
+    await expect(many.execute.one(query, spec)).rejects.toMatchObject({
+      count: rows.length,
+    });
   });
 
   it("wraps a driver failure", async () => {
