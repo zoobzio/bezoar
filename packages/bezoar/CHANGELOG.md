@@ -1,5 +1,13 @@
 # bezoar
 
+## 0.0.8
+
+### Patch Changes
+
+- Updated dependencies [[`53fd816`](https://github.com/zoobzio/bezoar/commit/53fd81633ddc2b290bb8f7b64d8d59c2b6c5d613), [`53fd816`](https://github.com/zoobzio/bezoar/commit/53fd81633ddc2b290bb8f7b64d8d59c2b6c5d613)]:
+  - @bezoar/core@0.0.8
+  - @bezoar/schema@0.0.8
+
 ## 0.0.7
 
 ### Patch Changes

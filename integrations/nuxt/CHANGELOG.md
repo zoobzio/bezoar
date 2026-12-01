@@ -1,5 +1,14 @@
 # @bezoar/nuxt
 
+## 0.0.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - bezoar@0.0.8
+  - @bezoar/pg@0.0.8
+  - @bezoar/pglite@0.0.8
+
 ## 0.0.7
 
 ### Patch Changes

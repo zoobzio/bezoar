@@ -1,5 +1,16 @@
 # @bezoar/core
 
+## 0.0.8
+
+### Patch Changes
+
+- [`53fd816`](https://github.com/zoobzio/bezoar/commit/53fd81633ddc2b290bb8f7b64d8d59c2b6c5d613) Thanks [@zoobzio](https://github.com/zoobzio)! - Add `one` beside `first`: `db.events.save.one(args)`, `db.one(name, args)`, and `db.execute.one(query)` return the one row of a query, never `null`, and throw `RowCountError` when the query does not return exactly one row. `one` is now a reserved name: a top-level query group cannot take it.
+
+- [`53fd816`](https://github.com/zoobzio/bezoar/commit/53fd81633ddc2b290bb8f7b64d8d59c2b6c5d613) Thanks [@zoobzio](https://github.com/zoobzio)! - Add what Postgres reported to `QueryError`: `code`, the SQLSTATE, and `constraint`, `table`, and `column`, each when the driver's error has one. A handler can tell a unique violation by `error.constraint` without reading `cause`.
+
+- Updated dependencies []:
+  - @bezoar/schema@0.0.8
+
 ## 0.0.7
 
 ### Patch Changes
